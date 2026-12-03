@@ -1,0 +1,74 @@
+# OpenAPI documents generated from Go routes
+
+A Go library that turns the route and type registry a runner already holds into
+an OpenAPI 3.1 document and compares two documents for compatibility. It is for
+teams that want the published document and the handler that serves it to come
+from one source, and a diff that says breaking or non-breaking without
+formatting noise.
+
+> **Status: v0.1.0.** Generation, ordered JSON, compatibility diffing and
+> response conformance are implemented and released. The
+> [public contract ADR](adr/0001-public-contract.md) fixes the v0.1.0 surface.
+
+## What belongs here
+
+`openapi` turns the route and type registry a runner already holds into an
+OpenAPI document, and compares two documents for compatibility:
+
+- **Generation.** Emit an OpenAPI document from the same routes and types the
+  runtime serves, so the document and the handler cannot drift.
+- **Compatibility diffing.** Classify a change between two documents as
+  breaking or non-breaking with a stable, machine-readable report.
+- **Deterministic output.** The same registry always produces the same
+  document, byte for byte, so it can be checked into review.
+
+```mermaid
+flowchart LR
+    Desc["httpx.RouteDescriptor"] -->|"projected"| Registry["Registry"]
+    Comp["Component"] --> Registry
+    Registry --> Operation["Operation"]
+    Operation --> Schema["Schema"]
+    Registry -->|"Generate"| Document["Document"]
+    Document -->|"Document.JSON"| JSON["ordered JSON"]
+    Document -->|"Diff"| Report["Report<br/>Change / Compatibility"]
+```
+
+The registry is the only input, so everything the diff can see is already fixed
+by the route descriptors and components that produced the two documents.
+
+Anything that only one consumer needs stays with that consumer. The layer stays
+dependency-light: `jsonetto` and `http` are the only direct ecosystem imports,
+and `http` is used only to project its route descriptors.
+
+## Module
+
+```text
+github.com/concertalis/openapi
+```
+
+## Install
+
+```bash
+go get github.com/concertalis/openapi
+```
+
+## Development
+
+Drun is the project entrypoint:
+
+```bash
+xdrun --list
+xdrun ci
+```
+
+`xdrun ci` runs formatting, static analysis, linting, tests, security checks and
+the strict documentation build. The library has no CLI, so there is no binary to
+build or package.
+
+## License
+
+BSD-3-Clause. See [LICENSE](https://github.com/concertalis/openapi/blob/master/LICENSE).
+
+---
+
+Part of the Concertalis ecosystem. A Phillarmonic Software project.

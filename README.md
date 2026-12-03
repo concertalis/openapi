@@ -1,0 +1,82 @@
+# OpenAPI
+
+**Documentation:** <https://concertalis.github.io/openapi/> — guides, the public contract ADR and the API reference.
+
+OpenAPI contract generation from the same route and type registry as runtime, with compatibility diffing.
+
+> **Status: v0.1.0.** Generation, stable ordered JSON, compatibility diffing,
+> response conformance and intelligence descriptors are implemented and released
+> as v0.1.0. The public API is fixed by the
+> [public contract ADR](docs/adr/0001-public-contract.md), which builds on the
+> [ecosystem specification](https://github.com/concertalis/documentation/blob/master/spec/concertalis-ecosystem-spec.md)
+> (§4 OpenAPI). A later minor version may add identifiers; a removal or a
+> signature change is a major version.
+
+## Module
+
+```text
+github.com/concertalis/openapi
+```
+
+## Usage
+
+Generate a document from descriptors a runner already holds:
+
+```go
+document, err := openapi.GenerateFromDescriptors(descriptors, components, info)
+if err != nil {
+	return err
+}
+data, err := document.JSON()
+```
+
+`Generate` accepts a `Registry` directly when the caller builds the vocabulary
+itself. `Diff` compares two valid documents and classifies every change:
+
+```go
+report, err := openapi.Diff(old, next)
+if err != nil {
+	return err
+}
+if err := report.Err(); err != nil {
+	return err // errors.Is(err, openapi.ErrIncompatible)
+}
+```
+
+`Document.ValidateResponse` checks one observed JSON body against the response
+schema it declares. It is a syntactic check of one response, not a proof that
+every handler conforms.
+
+[example_test.go](example_test.go) holds runnable examples for `Generate`,
+`GenerateFromDescriptors`, `Diff`, `Document.JSON` and
+`Document.ValidateResponse`. The [conformance](conformance) package exposes the
+same document and response checks for an adapter to run in its own test suite,
+and [descriptor](descriptor) exports the `route` and `DTO` nodes the intelligence
+graph ingests.
+
+## Place in the ecosystem
+
+| | |
+|---|---|
+| Layer | web |
+| Umbrella milestone | M2 |
+| Ecosystem dependencies | `contracts`, `jsonetto`, `http` (descriptor projection) |
+| Optional adapters | none |
+| Used by | none |
+
+## Not included
+
+v0.1.0 does not parse third-party OpenAPI documents, model JSON Schema keywords
+such as `oneOf`, `allOf` and `not`, or validate non-JSON response bodies. It has
+no CLI, server, file watcher or analyzer.
+
+Every Concertalis component works without the framework distribution, an LLM,
+MCP, a network connection or telemetry.
+
+## License
+
+BSD-3-Clause. See [LICENSE](LICENSE).
+
+---
+
+Part of the Concertalis ecosystem. A Phillarmonic Software project.

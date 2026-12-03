@@ -1,0 +1,39 @@
+# Changelog
+
+All notable changes to OpenAPI are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres
+to [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-02
+
+### Added
+
+- Repository skeleton: README, LICENSE (BSD-3-Clause), AGENTS.md, SCAFFOLDING.md.
+- `Registry`, `Operation`, `Schema` and the rest of the input vocabulary, with
+  `Validate` on every value and `Generate` producing a classified OpenAPI 3.1.0
+  `Document`.
+- Descriptor projection: `RegistryFromDescriptors` and `GenerateFromDescriptors`
+  map `http.RouteDescriptor` values onto the registry vocabulary. A DTO with no
+  declared component is published as `SchemaUnknown` rather than guessed.
+- `Document.JSON`: stable ordered OpenAPI JSON through jsonetto. The same
+  document renders the same bytes on every run and platform.
+- `Diff` and `Report`: compatibility classification for operations, parameters,
+  request and response media types, responses, security requirements and
+  schemas, with `Report.Err` wrapping `ErrIncompatible` for a CI gate.
+- `Document.ValidateResponse`: syntactic validation of one observed JSON body
+  against the declared response schema.
+- Runnable examples for every primary entry point in `example_test.go`, and the
+  importable `conformance` package for adapters that want the same checks.
+- `descriptor` package: `route` and `DTO` intelligence nodes with contracts
+  qualified IDs, schema versions, source spans and a `declared` evidence
+  category.
+
+### Notes
+
+- v0.1.0 imports `contracts`, `jsonetto` and `http` (descriptor projection only).
+  It never imports `github.com/concertalis/concertalis`.
+- Not in v0.1.0: parsing third-party OpenAPI documents, JSON Schema keywords such
+  as `oneOf`, `allOf` and `not`, non-JSON response bodies, and any CLI, server or
+  file watcher.
