@@ -1,0 +1,8 @@
+github.com/concertalis/contracts v0.1.0 h1:XZfaDl6rc5K69BIQgLa6/zx4i1qCp3evNxFG4a16E/Q=
+github.com/concertalis/contracts v0.1.0/go.mod h1:jPZCoML2wksRu1IWUFxq/8rk+S2DjmGPX68HdWju9zM=
+github.com/concertalis/http v0.1.1 h1:3bH3bBJ/+Yzjv6Rs4iqYmm4y+CXtGRmN1jzu4kGwZO4=
+github.com/concertalis/http v0.1.1/go.mod h1:QHLmGPZanDCE3UwYOIKh/iG62InS8/LX1BExAvE5XrM=
+github.com/concertalis/jsonetto v0.1.0 h1:3UwWCIK64/QIXApxLVrQck8Lx+nlw0wvOE4iah6tvdc=
+github.com/concertalis/jsonetto v0.1.0/go.mod h1:1mP8IXSOvQwOQuz4iMESlgPhJbWlHfeXvn9gTSoeilM=
+github.com/concertalis/validator v0.1.1 h1:F5LWbXC+mjv55JGqlq0TJdFs/eiPkRIVsDKHW3E5+xg=
+github.com/concertalis/validator v0.1.1/go.mod h1:xcaLvlZjUwbTuBCCwZ9+Ku8K1B4ARBvgtjh66Huk2Jg=
