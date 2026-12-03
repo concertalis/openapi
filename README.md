@@ -8,9 +8,9 @@ OpenAPI contract generation from the same route and type registry as runtime, wi
 > response conformance and intelligence descriptors are implemented and released
 > as v0.1.0. The public API is fixed by the
 > [public contract ADR](docs/adr/0001-public-contract.md), which builds on the
-> [ecosystem specification](https://github.com/concertalis/documentation/blob/master/spec/concertalis-ecosystem-spec.md)
-> (§4 OpenAPI). A later minor version may add identifiers; a removal or a
-> signature change is a major version.
+> Concertalis ecosystem specification (§4 OpenAPI), maintained privately. A
+> later minor version may add identifiers; a removal or a signature change is a
+> major version.
 
 ## Module
 
