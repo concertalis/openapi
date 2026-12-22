@@ -726,6 +726,12 @@ the descriptor's kind, so the two fields cannot disagree. The module is at
 v0.1.1, so this lands as v0.2.0; the reference page follows the compatibility
 pin when that release is made.
 
+### Amendment (2026-12-22): breaking changes before v1.0
+
+Section 9 called a removal, a rename or a signature change a major version. That
+rule applies from v1.0. Until then such a change is a minor version, and the
+changelog marks it as breaking; v0.2.0 is the first.
+
 ## Validation
 
 ```console
