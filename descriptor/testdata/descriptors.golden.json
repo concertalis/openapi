@@ -1,7 +1,7 @@
 [
   {
     "schema_version": 1,
-    "id": "openapi/route.users.list",
+    "id": "route:users.list",
     "kind": "route",
     "name": "users.list",
     "source": {
@@ -15,7 +15,7 @@
   },
   {
     "schema_version": 1,
-    "id": "openapi/route.users.show",
+    "id": "route:users.show",
     "kind": "route",
     "name": "users.show",
     "source": {
@@ -29,7 +29,7 @@
   },
   {
     "schema_version": 1,
-    "id": "openapi/dto.user",
+    "id": "dto:User",
     "kind": "DTO",
     "name": "User",
     "source": {
@@ -43,7 +43,7 @@
   },
   {
     "schema_version": 1,
-    "id": "openapi/dto.role",
+    "id": "dto:Role",
     "kind": "DTO",
     "name": "Role",
     "source": {

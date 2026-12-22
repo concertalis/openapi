@@ -101,10 +101,10 @@ func TestFromDocumentEmitsOperationsThenComponents(t *testing.T) {
 		t.Fatalf("len(descriptors) = %d, want 4", len(descriptors))
 	}
 	wantIDs := []string{
-		"openapi/route.users.list",
-		"openapi/route.users.show",
-		"openapi/dto.user",
-		"openapi/dto.role",
+		"route:users.list",
+		"route:users.show",
+		"dto:User",
+		"dto:Role",
 	}
 	wantKinds := []descriptor.Kind{
 		descriptor.KindRoute,
@@ -113,7 +113,7 @@ func TestFromDocumentEmitsOperationsThenComponents(t *testing.T) {
 		descriptor.KindDTO,
 	}
 	for i, got := range descriptors {
-		if got.ID.String() != wantIDs[i] {
+		if got.ID != wantIDs[i] {
 			t.Errorf("descriptors[%d].ID = %q, want %q", i, got.ID, wantIDs[i])
 		}
 		if got.Kind != wantKinds[i] {
@@ -225,9 +225,12 @@ func TestNodeKindsMatchIntelligenceADR(t *testing.T) {
 	}
 }
 
-func TestFromDocumentRejectsCollidingIDs(t *testing.T) {
+// TestNamesDifferingOnlyInCaseStayDistinct is the reason the ID is not a
+// contracts.QualifiedID: lowercasing a name to fit that alphabet collapsed two
+// components into one identifier and reported a duplicate that does not exist.
+func TestNamesDifferingOnlyInCaseStayDistinct(t *testing.T) {
 	document, err := openapi.Generate(openapi.Registry{
-		Info: openapi.Info{Title: "Collision", Version: openapi.SchemaVersion{Major: 1}},
+		Info: openapi.Info{Title: "Case", Version: openapi.SchemaVersion{Major: 1}},
 		Components: []openapi.Component{
 			{Name: "User", Schema: openapi.Schema{Kind: openapi.SchemaString}},
 			{Name: "user", Schema: openapi.Schema{Kind: openapi.SchemaString}},
@@ -236,23 +239,28 @@ func TestFromDocumentRejectsCollidingIDs(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Generate: %v", err)
 	}
-	_, err = descriptor.FromDocument(document)
-	if err == nil {
-		t.Fatal("FromDocument accepted two components that collapse to one id")
+	descriptors, err := descriptor.FromDocument(document)
+	if err != nil {
+		t.Fatalf("FromDocument rejected two components that differ only in case: %v", err)
 	}
-	if !strings.Contains(err.Error(), "duplicate id") {
-		t.Fatalf("error = %v, want a duplicate id error", err)
+	ids := map[string]struct{}{}
+	for _, node := range descriptors {
+		ids[node.ID] = struct{}{}
+	}
+	if len(ids) != 2 {
+		t.Fatalf("IDs = %v, want dto:User and dto:user", ids)
+	}
+	for _, want := range []string{"dto:User", "dto:user"} {
+		if _, ok := ids[want]; !ok {
+			t.Errorf("missing %q in %v", want, ids)
+		}
 	}
 }
 
 func TestValidateRejectsIncompleteDescriptor(t *testing.T) {
-	id, err := contracts.NewQualifiedID(descriptor.Namespace, "route.users.list")
-	if err != nil {
-		t.Fatalf("NewID: %v", err)
-	}
 	valid := descriptor.Descriptor{
 		SchemaVersion: descriptor.SchemaVersion,
-		ID:            id,
+		ID:            "route:users.list",
 		Kind:          descriptor.KindRoute,
 		Name:          "users.list",
 		Evidence:      descriptor.EvidenceDeclared,
@@ -267,7 +275,9 @@ func TestValidateRejectsIncompleteDescriptor(t *testing.T) {
 		want   string
 	}{
 		{"zero schema version", func(d *descriptor.Descriptor) { d.SchemaVersion = contracts.SchemaVersion{} }, "schema_version"},
-		{"zero id", func(d *descriptor.Descriptor) { d.ID = contracts.QualifiedID{} }, "id"},
+		{"zero id", func(d *descriptor.Descriptor) { d.ID = "" }, "id"},
+		{"id without a kind", func(d *descriptor.Descriptor) { d.ID = "users.list" }, "id"},
+		{"id for another kind", func(d *descriptor.Descriptor) { d.ID = "dto:users.list" }, "id"},
 		{"unknown kind", func(d *descriptor.Descriptor) { d.Kind = "service" }, "kind"},
 		{"empty name", func(d *descriptor.Descriptor) { d.Name = " " }, "name"},
 		{"unknown evidence", func(d *descriptor.Descriptor) { d.Evidence = "maybe" }, "evidence"},

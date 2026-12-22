@@ -705,6 +705,27 @@ recorded with confidence `declared`, and never a proof of runtime behavior.
 The amendment is additive. No root-package signature changed, and a consumer
 that ignores the subpackage sees the same v0.1.0 surface.
 
+### Amendment (2026-12-03): kind-prefixed node IDs
+
+`descriptor.Descriptor.ID` is a `string` rendered as `<kind-prefix>:<subject>`
+(`route:users.list`, `dto:User`), and `descriptor.Namespace` is gone. This one is
+not additive: the field type changes and a constant is removed.
+
+The reason is the encoding. `contracts.QualifiedID` admits only
+`[a-z0-9]([a-z0-9._-]*[a-z0-9])?` in each part, so the projection built every
+identifier with `strings.ToLower(name)`. Two components named `User` and `user`
+then produced one identifier and were rejected as a duplicate ID, and an
+operation ID stopped being readable in the graph. The previous amendment's
+"one identifier form across the ecosystem" premise was right about the want and
+wrong about the type: the identifier form is shared through the grammar, not
+through `QualifiedID`.
+
+Container ADR 0003 §4 fixes the grammar in full and names this package's
+case-folding as the evidence. `Validate` now also requires the ID prefix to name
+the descriptor's kind, so the two fields cannot disagree. The module is at
+v0.1.1, so this lands as v0.2.0; the reference page follows the compatibility
+pin when that release is made.
+
 ## Validation
 
 ```console

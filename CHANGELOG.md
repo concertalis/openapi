@@ -6,6 +6,15 @@ to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- `descriptor.Descriptor.ID` is a kind-prefixed string (`route:users.list`,
+  `dto:User`) instead of a `contracts.QualifiedID`, and `descriptor.Namespace` is
+  removed. The qualified identifier forced every name through a lowercase
+  alphabet, so components named `User` and `user` collapsed into one ID and were
+  rejected as duplicates. `Validate` now also checks that the ID prefix names the
+  descriptor's kind.
+
 ## [0.1.1] - 2026-12-03
 
 ### Fixed

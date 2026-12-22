@@ -2,15 +2,15 @@
 //
 // A descriptor is a plain value built from a generated Document or from the
 // http route descriptors it was generated from. It carries the four fields
-// specification §12.1 requires of every node — a stable qualified ID, a kind, a
-// schema version and a source span — plus the evidence category that says how
-// the claim was established. Building a descriptor runs no constructor, starts
-// no server and reads no file.
+// specification §12.1 requires of every node — a stable kind-prefixed ID, a
+// kind, a schema version and a source span — plus the evidence category that
+// says how the claim was established. Building a descriptor runs no constructor,
+// starts no server and reads no file.
 //
-// The identifier, schema version and source span come from contracts. The node
-// kinds are the ones intelligence publishes for this layer: route and DTO. They
-// are referenced by name rather than imported, so this package does not depend
-// on the graph library.
+// The schema version and source span come from contracts. The node kinds are the
+// ones intelligence publishes for this layer: route and DTO. They are referenced
+// by name rather than imported, so this package does not depend on the graph
+// library.
 package descriptor
 
 import (
@@ -29,9 +29,6 @@ import (
 // SchemaVersion is the version of the descriptor vocabulary every descriptor
 // carries. It is a value, not a pointer; treat it as read-only.
 var SchemaVersion = contracts.SchemaVersion{Major: 1}
-
-// Namespace is the identifier namespace this package mints descriptors under.
-const Namespace = "openapi"
 
 // Kind is an intelligence node kind.
 type Kind string
@@ -65,7 +62,7 @@ const (
 
 // Descriptor is one intelligence node emitted for an OpenAPI document.
 type Descriptor struct {
-	ID            contracts.QualifiedID
+	ID            string
 	Kind          Kind
 	Name          string
 	Evidence      Evidence
@@ -110,23 +107,23 @@ func FromRoutes(document openapi.Document, routes []httpx.RouteDescriptor) ([]De
 	return build(document, spans)
 }
 
-// build assembles the descriptors, rejecting two nodes that would carry the same
-// qualified ID. Lower-casing a name for the identifier alphabet can collapse two
-// distinct component names, and a duplicate ID is a broken graph, not a warning.
+// build assembles the descriptors. An ID is the node kind lowercased, a colon,
+// then the name verbatim: route:users.list, dto:User. Nothing is case-folded, so
+// two names differing only in case stay two nodes; two identical names would
+// still be a duplicate ID, which is a broken graph rather than a warning.
 func build(document openapi.Document, routeSpans []contracts.SourceSpan) ([]Descriptor, error) {
 	descriptors := make([]Descriptor, 0, len(document.Operations)+len(document.Components))
 	seen := make(map[string]struct{}, cap(descriptors))
 
-	appendDescriptor := func(kind Kind, prefix, name string, span contracts.SourceSpan) error {
-		id, err := contracts.NewQualifiedID(Namespace, prefix+strings.ToLower(name))
+	appendDescriptor := func(kind Kind, name string, span contracts.SourceSpan) error {
+		id, err := nodeID(kind, name)
 		if err != nil {
 			return fmt.Errorf("descriptor: %s %q: %w", kind, name, err)
 		}
-		key := id.String()
-		if _, duplicate := seen[key]; duplicate {
-			return fmt.Errorf("descriptor: duplicate id %q", key)
+		if _, duplicate := seen[id]; duplicate {
+			return fmt.Errorf("descriptor: duplicate id %q", id)
 		}
-		seen[key] = struct{}{}
+		seen[id] = struct{}{}
 		descriptors = append(descriptors, Descriptor{
 			SchemaVersion: SchemaVersion,
 			ID:            id,
@@ -139,12 +136,12 @@ func build(document openapi.Document, routeSpans []contracts.SourceSpan) ([]Desc
 	}
 
 	for i, operation := range document.Operations {
-		if err := appendDescriptor(KindRoute, "route.", operation.ID, routeSpans[i]); err != nil {
+		if err := appendDescriptor(KindRoute, operation.ID, routeSpans[i]); err != nil {
 			return nil, err
 		}
 	}
 	for _, component := range document.Components {
-		if err := appendDescriptor(KindDTO, "dto.", component.Name, contracts.SourceSpan{}); err != nil {
+		if err := appendDescriptor(KindDTO, component.Name, contracts.SourceSpan{}); err != nil {
 			return nil, err
 		}
 	}
@@ -162,18 +159,52 @@ func spanFromRange(source httpx.SourceRange) contracts.SourceSpan {
 	}
 }
 
-// Validate checks that a hand-built descriptor carries every required field.
+// nodeID builds <kind-prefix>:<subject>. The subject is used verbatim, which is
+// what keeps a component named User apart from one named user; a name with
+// whitespace around it is refused because the graph cannot show the difference.
+func nodeID(kind Kind, subject string) (string, error) {
+	if subject == "" || subject != strings.TrimSpace(subject) {
+		return "", errors.New("want a non-empty name without surrounding whitespace")
+	}
+	return kindPrefix(kind) + ":" + subject, nil
+}
+
+// kindPrefix is the node kind lowercased with spaces replaced by hyphens, so
+// intelligence's "DTO" becomes "dto" and "config key" would become "config-key".
+func kindPrefix(kind Kind) string {
+	return strings.ReplaceAll(strings.ToLower(string(kind)), " ", "-")
+}
+
+// validateID checks that an ID names the kind the descriptor claims and carries
+// a subject. Splitting at the first colon is the rule container ADR 0003 §4
+// states; nothing after it is read as structure.
+func validateID(id string, kind Kind) error {
+	prefix, subject, ok := strings.Cut(id, ":")
+	if !ok {
+		return errors.New("want <kind>:<subject>")
+	}
+	if want := kindPrefix(kind); prefix != want {
+		return fmt.Errorf("prefix %q is not %q for kind %q", prefix, want, kind)
+	}
+	if strings.TrimSpace(subject) == "" {
+		return errors.New("want a subject after the kind prefix")
+	}
+	return nil
+}
+
+// Validate checks that a hand-built descriptor carries every required field and
+// that its ID names the kind it claims.
 func (d Descriptor) Validate() error {
 	if err := d.SchemaVersion.Validate(); err != nil {
 		return fmt.Errorf("descriptor: schema_version: %w", err)
-	}
-	if err := d.ID.Validate(); err != nil {
-		return fmt.Errorf("descriptor: id: %w", err)
 	}
 	switch d.Kind {
 	case KindRoute, KindDTO:
 	default:
 		return fmt.Errorf("descriptor: kind: unknown node kind %q", d.Kind)
+	}
+	if err := validateID(d.ID, d.Kind); err != nil {
+		return fmt.Errorf("descriptor: id: %w", err)
 	}
 	if strings.TrimSpace(d.Name) == "" {
 		return errors.New("descriptor: name: must not be empty")
@@ -193,8 +224,8 @@ func (d Descriptor) Validate() error {
 //
 // Field order is fixed, descriptors follow the caller's order and the encoder
 // never iterates a Go map, so the same input produces the same bytes on every
-// run and platform. The contracts values marshal themselves: a qualified ID is
-// its canonical string and a major-only schema version is the number 1.
+// run and platform. The contracts values marshal themselves, and a major-only
+// schema version is the number 1.
 func JSON(descriptors []Descriptor) ([]byte, error) {
 	var buffer bytes.Buffer
 	encoder := jsontext.NewEncoder(&buffer, jsontext.WithIndent("  "))
