@@ -4,16 +4,17 @@ All notable changes to OpenAPI are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres
 to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-22
 
 ### Changed
 
-- `descriptor.Descriptor.ID` is a kind-prefixed string (`route:users.list`,
-  `dto:User`) instead of a `contracts.QualifiedID`, and `descriptor.Namespace` is
-  removed. The qualified identifier forced every name through a lowercase
-  alphabet, so components named `User` and `user` collapsed into one ID and were
-  rejected as duplicates. `Validate` now also checks that the ID prefix names the
-  descriptor's kind.
+- **Breaking:** `descriptor.Descriptor.ID` is a kind-prefixed string
+  (`route:users.list`, `dto:User`) instead of a `contracts.QualifiedID`, and
+  `descriptor.Namespace` is removed. The qualified identifier forced every name
+  through a lowercase alphabet, so components named `User` and `user` collapsed
+  into one ID and were rejected as duplicates. `Validate` now also checks that
+  the ID prefix names the descriptor's kind.
+- Updated `http` to v0.2.0 and `jsonetto` to v0.2.1.
 
 ## [0.1.1] - 2026-12-03
 

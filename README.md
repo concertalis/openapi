@@ -4,9 +4,9 @@
 
 OpenAPI contract generation from the same route and type registry as runtime, with compatibility diffing.
 
-> **Status: v0.1.0.** Generation, stable ordered JSON, compatibility diffing,
+> **Status: v0.2.0.** Generation, stable ordered JSON, compatibility diffing,
 > response conformance and intelligence descriptors are implemented and released
-> as v0.1.0. The public API is fixed by the
+> as v0.2.0. The public API is fixed by the
 > [public contract ADR](docs/adr/0001-public-contract.md), which builds on the
 > Concertalis ecosystem specification (§4 OpenAPI), maintained privately. A
 > later minor version may add identifiers; a removal or a signature change is a
@@ -66,7 +66,7 @@ graph ingests.
 
 ## Not included
 
-v0.1.0 does not parse third-party OpenAPI documents, model JSON Schema keywords
+v0.2.0 does not parse third-party OpenAPI documents, model JSON Schema keywords
 such as `oneOf`, `allOf` and `not`, or validate non-JSON response bodies. It has
 no CLI, server, file watcher or analyzer.
 
