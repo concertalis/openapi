@@ -20,7 +20,10 @@ OpenAPI document, and compares two documents for compatibility:
   input only reads path, query or header fields publishes no request body.
 - **Components from Go types.** Build request and response components from the
   DTO types and validator metadata the server already uses, following
-  `encoding/json`, instead of writing the same rules by hand again.
+  `encoding/json`, instead of writing the same rules by hand again. Slice,
+  pointer and generic DTO types get deterministic valid component names, and a
+  list response projects to a nullable array of references to its declared
+  element component.
 - **Compatibility diffing.** Classify a change between two documents as
   breaking or non-breaking with a stable, machine-readable report. Stricter
   scalar bounds break requests; looser ones break responses.
@@ -48,6 +51,30 @@ recognise upload fields; `validator` supplies only rule metadata, which
 `RequestComponent` translates into schema keywords. Runtime-only rules and rules
 in a non-default group are left out, and a pattern is published only when Go and
 JSON Schema agree on its meaning.
+
+The component name is derived from the Go type name by one deterministic
+function: names that are already valid stay the same, slice and pointer markers
+become words such as `List-` and `Ptr-`, and generic arguments become part of the
+name. Descriptor projection uses the same function, so `Page[User]` and other
+generic DTOs connect to their components. Two different Go types that derive one
+component name are an error, including two packages with the same last name that
+both call their type `store.User`.
+
+A route whose DTO is `[]X` publishes a nullable array of `$ref` to the declared
+`X` component when `X` is declared; `[][]X`, `*X` and `[]*X` compose the same
+nullable shapes for requests and responses. A nullable reference is rendered as
+an `anyOf` of the reference and a `null` type.
+
+`RequestComponent` follows `encoding/json` for names, tags, embedded structs,
+pointers, slices, `[]byte`, `time.Time` and custom marshalers, and excludes
+fields bound from the path, query, headers or uploads. A rule a schema cannot
+express, a runtime-only rule and a rule in a non-default group are left out, and
+a pattern is published only when Go and JSON Schema agree on its meaning: `\d`,
+`\D`, `\w` and `\W` are allowed, also inside character classes, while `\s` and
+`\b` stay refused and a quantifier directly after `^`, `$`, `|`, `(`, or `(?:`
+is invalid in JSON Schema. A rule containing `\s`, such as
+`^[^@\s]+@[^@\s]+\.[^@\s]+$`, is enforced by the server but not published; write
+it as `^[^@ ]+@[^@ ]+\.[^@ ]+$` when it must appear in the document.
 
 ## Module
 

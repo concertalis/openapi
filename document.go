@@ -95,6 +95,16 @@ func (r Registry) clone() Registry {
 	return clone
 }
 
+// duplicateComponentProblem explains a component name claimed twice. Two Go
+// types from packages with the same last name share one package-qualified name
+// and land here when both are added.
+func duplicateComponentProblem(name string) string {
+	return fmt.Sprintf(
+		"duplicate component name %q: schema-name collision between two schemas or Go types from packages with the same last name",
+		name,
+	)
+}
+
 func validateRegistry(registry Registry) error {
 	if err := registry.Info.Validate(); err != nil {
 		return err
@@ -125,7 +135,7 @@ func validateRegistry(registry Registry) error {
 		if _, duplicate := components[component.Name]; duplicate {
 			return invalid(
 				fmt.Sprintf("components[%d].name", i),
-				fmt.Sprintf("duplicate component name %q: schema-name collision between two schemas", component.Name),
+				duplicateComponentProblem(component.Name),
 			)
 		}
 		components[component.Name] = component

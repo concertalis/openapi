@@ -317,6 +317,11 @@ func TestSafePattern(t *testing.T) {
 		`^[0-9]{3}-[0-9]{4}$`,
 		`^a{2,}$`,
 		`(?:ab|cd)*`,
+		`^\d{5}$`,
+		`^\D+$`,
+		`^\w+$`,
+		`^\W+$`,
+		`^[\w-]+$`,
 	}
 	for _, pattern := range safe {
 		if !safePattern(pattern) {
@@ -325,9 +330,8 @@ func TestSafePattern(t *testing.T) {
 	}
 	unsafe := []string{
 		`^[^@\s]+@[^@\s]+\.[^@\s]+$`,
+		`^\bword\b$`,
 		`a.b`,
-		`\d+`,
-		`\w+`,
 		`\p{L}+`,
 		`(?i)abc`,
 		`(?P<name>a)`,

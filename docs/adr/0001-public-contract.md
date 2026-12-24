@@ -848,3 +848,53 @@ No existing signature changed. The new fields are additions with zero-value
 meaning "absent"; the two functions and the `validator` edge are additive. A
 runnable example shows one Go type, one validator schema and the document made
 from both. This amendment is **Proposed**; only Andy accepts it.
+
+### Amendment (2026-12-24): list DTOs, derived names and pattern dialect
+
+- **Status:** Proposed
+- **Deciders:** Andy, after review
+
+This amendment extends the component and descriptor contract with composite DTO
+names and the shared pattern dialect. Existing accepted text above is unchanged;
+this amendment is **Proposed** and only Andy accepts it.
+
+**Component names.** `RequestComponent` and `ResponseComponent` no longer reject
+a Go type whose name is not a valid component name. One deterministic function
+derives the component name from `reflect.TypeFor[T]().String()`: a name already
+valid under the component rule is returned unchanged, while slice, pointer and
+generic syntax is rewritten into valid hyphenated words (`[]app.User` becomes
+`List-app.User`, `*app.User` becomes `Ptr-app.User`, and
+`app.Page[example.test/app.User]` becomes
+`app.Page-Of-example.test-app.User`). Descriptor projection normalizes DTO names
+with the same function, so generic DTOs connect to the component built for the
+same Go type. A derived name is capped at 128 bytes with a deterministic hash
+suffix. Two different Go type names that derive one component name are an error
+in descriptor projection, and adding two components with one name—including two
+Go types from packages with the same last name, where Go calls both
+`store.User`—is rejected as a schema-name collision with a clear duplicate
+message.
+
+**Lists and pointers in descriptors.** A DTO name made of leading Go `[]` and
+`*` markers around a declared component is projected structurally instead of
+requiring a component with the same marker name: `[]X` becomes a nullable array
+of `$ref` to `X`, `[][]X` nests nullable arrays, `*X` becomes a nullable
+reference, and `[]*X` composes both, for requests as well as responses. A slice
+is nullable because a nil Go slice encodes as null, and a pointer is nullable
+for the same reason. If the inner component is not declared but a component
+whose derived name matches the whole DTO is declared, projection references that
+component; otherwise the DTO stays `SchemaUnknown`. `SchemaReference` may now
+carry `Nullable`, checked by `ValidateResponse` and diffing like any other
+nullable change, and `Document.JSON` renders a nullable reference as an `anyOf`
+of the `$ref` and `{"type": "null"}` so the generated JSON Schema keeps the
+meaning.
+
+**Pattern dialect.** The strict shared Go/JSON-Schema dialect now accepts `\d`,
+`\D`, `\w` and `\W` outside a character class and inside one, because both
+dialects assign them the same meaning. `\s` and `\b` remain omitted: `\s`
+covers different characters in Go and ECMA-262, and `\b` changes meaning inside
+a class. A quantifier directly after `^`, `$`, `|`, `(`, or `(?:` is refused
+(`^*a`, `$*`, `|*`, `(*`, `(?:*`), because JavaScript rejects it even where Go
+accepts it; lazy quantifiers and quantifiers after a closed group remain valid.
+A validator rule whose pattern stays unpublished is still enforced by the
+server. The guide documents the email example and shows
+`^[^@ ]+@[^@ ]+\.[^@ ]+$` as the publishable spelling without `\s`.

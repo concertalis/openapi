@@ -17,10 +17,27 @@ func safePattern(expr string) bool {
 	return err == nil
 }
 
+// dialectPosition tracks whether the next token may carry a quantifier.
+type dialectPosition uint8
+
+const (
+	// dialectNoAtom is the start, after (, after |, or after an anchor. A
+	// repetition here is invalid in ECMA-262.
+	dialectNoAtom dialectPosition = iota
+	// dialectAtom is a literal, class, escape or closed group, which a
+	// quantifier may repeat.
+	dialectAtom
+	// dialectQuantified is a repetition that may still be made lazy by ?.
+	dialectQuantified
+	// dialectLazy is a completed lazy repetition.
+	dialectLazy
+)
+
 // dialectCompatible scans the expression and rejects syntax whose meaning or
 // validity differs between Go RE2 and ECMA-262.
 func dialectCompatible(expr string) bool {
 	depth := 0
+	position := dialectNoAtom
 	for i := 0; i < len(expr); {
 		r, size := utf8.DecodeRuneInString(expr[i:])
 		switch r {
@@ -34,6 +51,7 @@ func dialectCompatible(expr string) bool {
 				return false
 			}
 			i += escSize
+			position = dialectAtom
 		case '(':
 			i += size
 			if i < len(expr) && expr[i] == '?' {
@@ -44,36 +62,61 @@ func dialectCompatible(expr string) bool {
 				}
 			}
 			depth++
+			position = dialectNoAtom
 		case ')':
 			if depth == 0 {
 				return false
 			}
 			depth--
 			i += size
+			position = dialectAtom
 		case '[':
 			next, ok := scanClass(expr, i)
 			if !ok {
 				return false
 			}
 			i = next
+			position = dialectAtom
 		case '.':
 			// Dot matches different line terminators in the two dialects.
 			return false
 		case '{':
 			next, ok := scanQuantifier(expr, i)
-			if !ok {
+			if !ok || position != dialectAtom {
 				return false
 			}
 			i = next
+			position = dialectQuantified
+		case '*', '+':
+			if position != dialectAtom {
+				return false
+			}
+			i += size
+			position = dialectQuantified
+		case '?':
+			switch position {
+			case dialectAtom:
+				position = dialectQuantified
+			case dialectQuantified:
+				position = dialectLazy
+			default:
+				return false
+			}
+			i += size
+		case '|':
+			i += size
+			position = dialectNoAtom
+		case '^', '$':
+			i += size
+			position = dialectNoAtom
 		case ']', '}':
 			return false
-		case '^', '$', '*', '+', '?', '|':
-			i += size
 		default:
 			if r < 0x20 || r == 0x7f {
 				return false
 			}
 			i += size
+			position = dialectAtom
 		}
 	}
 	return depth == 0
@@ -142,7 +185,8 @@ func scanQuantifier(expr string, start int) (int, bool) {
 
 func allowedEscapeOutsideClass(r rune) bool {
 	switch r {
-	case '^', '$', '.', '*', '+', '?', '(', ')', '[', ']', '{', '}', '|', '/', '\\':
+	case '^', '$', '.', '*', '+', '?', '(', ')', '[', ']', '{', '}', '|', '/', '\\',
+		'd', 'D', 'w', 'W':
 		return true
 	default:
 		return false

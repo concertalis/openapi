@@ -140,8 +140,8 @@ func (s Schema) Validate() error {
 			return invalid("schema.ref", "want a declared component name")
 		}
 		if len(s.Properties) > 0 || s.Items != nil || len(s.Required) > 0 ||
-			s.Format != "" || len(s.Enum) > 0 || s.Nullable {
-			return invalid("schema", "a reference schema carries only ref")
+			s.Format != "" || len(s.Enum) > 0 {
+			return invalid("schema", "a reference schema carries only ref and nullable")
 		}
 	case SchemaUnknown:
 		if s.Ref != "" || s.Format != "" || len(s.Properties) > 0 || s.Items != nil ||

@@ -35,8 +35,9 @@ its request sources include a body or multipart source. A route whose input
 only reads path, query or header fields publishes no `requestBody`.
 
 Build a component from a Go type and the `validator` rules that guard it instead
-of writing the schema by hand. The component name is the Go type name, which is
-the DTO name the route descriptor records:
+of writing the schema by hand. The component name is derived from the Go type
+name by one deterministic function, and descriptor DTO names are normalized
+with the same function, so a route finds its component:
 
 ```go
 component, err := openapi.RequestComponent[CreateUserRequest](schema.Metadata()...)
@@ -54,12 +55,29 @@ document, err := openapi.GenerateFromDescriptors(
 )
 ```
 
+A Go type name that is already a valid component name keeps its spelling; slice,
+pointer and generic syntax is rewritten deterministically, so `Page[User]` has a
+valid derived name. Two different Go types that derive the same name are an
+error: a duplicate component name is rejected, including when two packages with
+the same last name both call their type `store.User`.
+
+A route returning `[]User` publishes a nullable array of `$ref` to the declared
+`User` component; `[][]X`, `*X` and `[]*X` compose the same way for responses and
+requests. A Go slice can be null and a pointer can be null, so these shapes are
+nullable, and a nullable reference renders as `anyOf` of the reference and
+`{"type": "null"}`.
+
 `RequestComponent` follows `encoding/json` for names, tags, embedded structs,
 pointers, slices, `[]byte`, `time.Time` and custom marshalers, and excludes
 fields bound from the path, query, headers or uploads. A rule a schema cannot
 express, a runtime-only rule and a rule in a non-default group are left out; a
-pattern is published only when Go and JSON Schema read it the same way. Fields
-whose shape cannot be described honestly become `SchemaUnknown`.
+pattern is published only when Go and JSON Schema read it the same way: `\d`,
+`\D`, `\w` and `\W` are allowed, also inside character classes, while `\s` and
+`\b` are not. A rule containing `\s`, such as a typical email pattern, is still
+enforced by the server but omitted from the document; write
+`^[^@ ]+@[^@ ]+\.[^@ ]+$` instead of `^[^@\s]+@[^@\s]+\.[^@\s]+$` when the
+pattern must be published. Fields whose shape cannot be described honestly
+become `SchemaUnknown`.
 
 `Generate` accepts a `Registry` directly when the caller builds the vocabulary
 itself. `Diff` compares two valid documents and classifies every change:

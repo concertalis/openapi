@@ -24,7 +24,15 @@ const permissionScheme = "permissions"
 // everything the descriptors state and honest about everything they omit.
 func RegistryFromDescriptors(descriptors []httpx.RouteDescriptor, components []Component, info Info) (Registry, error) {
 	declared := make(map[string]struct{}, len(components))
-	for _, component := range components {
+	seenComponents := make(map[string]int, len(components))
+	for i, component := range components {
+		if first, duplicate := seenComponents[component.Name]; duplicate {
+			return Registry{}, invalid(
+				fmt.Sprintf("components[%d].name", i),
+				fmt.Sprintf("%s (also components[%d])", duplicateComponentProblem(component.Name), first),
+			)
+		}
+		seenComponents[component.Name] = i
 		declared[component.Name] = struct{}{}
 	}
 
@@ -34,7 +42,13 @@ func RegistryFromDescriptors(descriptors []httpx.RouteDescriptor, components []C
 	}
 	copy(registry.Components, components)
 	registry.Operations = make([]Operation, 0, len(descriptors))
+	seenDTOs := make(map[string]string)
 	for i, descriptor := range descriptors {
+		for _, raw := range []string{descriptor.Request.DTO, descriptor.Response.DTO, descriptor.Response.ErrorSchema} {
+			if err := recordDTOName(seenDTOs, raw); err != nil {
+				return Registry{}, fmt.Errorf("descriptors[%d]: %w", i, err)
+			}
+		}
 		operation, err := operationFromDescriptor(descriptor, declared)
 		if err != nil {
 			return Registry{}, fmt.Errorf("descriptors[%d]: %w", i, err)
@@ -42,6 +56,24 @@ func RegistryFromDescriptors(descriptors []httpx.RouteDescriptor, components []C
 		registry.Operations = append(registry.Operations, operation)
 	}
 	return registry, nil
+}
+
+// recordDTOName remembers which raw Go type name produced each normalized
+// component name. Two different Go type names that normalize to one component
+// name are an error instead of silently sharing a schema.
+func recordDTOName(seen map[string]string, raw string) error {
+	if raw == "" {
+		return nil
+	}
+	name := componentName(raw)
+	if previous, duplicate := seen[name]; duplicate && previous != raw {
+		return invalid(
+			"descriptors.dto",
+			fmt.Sprintf("DTO names %q and %q both derive component name %q: two different Go types get the same name", previous, raw, name),
+		)
+	}
+	seen[name] = raw
+	return nil
 }
 
 // GenerateFromDescriptors projects route descriptors and generates the
@@ -153,15 +185,50 @@ func mediaFromTypes(types []string, dto string, declared map[string]struct{}) []
 }
 
 // dtoSchema references a declared component and marks an undeclared DTO as
-// unknown rather than emitting a dangling reference.
+// unknown rather than emitting a dangling reference. A DTO name with Go slice
+// or pointer markers composes a nullable array or nullable reference when the
+// inner component is declared. Otherwise the whole name is normalized with the
+// same function component builders use, so generic and composite component
+// names still connect.
 func dtoSchema(name string, declared map[string]struct{}) Schema {
 	if name == "" {
 		return Schema{Kind: SchemaUnknown}
 	}
-	if _, ok := declared[name]; ok {
-		return Schema{Kind: SchemaReference, Ref: name}
+	if strings.HasPrefix(name, "[]") || strings.HasPrefix(name, "*") {
+		if schema, ok := dtoShape(name, declared); ok {
+			return schema
+		}
+	}
+	normalized := componentName(name)
+	if _, ok := declared[normalized]; ok {
+		return Schema{Kind: SchemaReference, Ref: normalized}
 	}
 	return Schema{Kind: SchemaUnknown}
+}
+
+// dtoShape parses leading Go slice and pointer markers around a declared base
+// component. A slice is nullable because a nil Go slice encodes as null; a
+// pointer makes the inner schema nullable.
+func dtoShape(name string, declared map[string]struct{}) (Schema, bool) {
+	if strings.HasPrefix(name, "[]") {
+		inner, ok := dtoShape(name[2:], declared)
+		if !ok {
+			return Schema{}, false
+		}
+		return Schema{Kind: SchemaArray, Items: &inner, Nullable: true}, true
+	}
+	if strings.HasPrefix(name, "*") {
+		inner, ok := dtoShape(name[1:], declared)
+		if !ok {
+			return Schema{}, false
+		}
+		return nullable(inner), true
+	}
+	base := componentName(name)
+	if _, ok := declared[base]; ok {
+		return Schema{Kind: SchemaReference, Ref: base}, true
+	}
+	return Schema{}, false
 }
 
 // pathParametersFromPattern declares every {name} in the pattern as a required

@@ -158,7 +158,15 @@ func (b *jsonBuilder) schema(schema Schema) *jsonetto.Object[any] {
 	value := b.object()
 	switch schema.Kind {
 	case SchemaReference:
-		b.set(value, "$ref", "#/components/schemas/"+schema.Ref)
+		if !schema.Nullable {
+			b.set(value, "$ref", "#/components/schemas/"+schema.Ref)
+			return value
+		}
+		reference := b.object()
+		b.set(reference, "$ref", "#/components/schemas/"+schema.Ref)
+		null := b.object()
+		b.set(null, "type", "null")
+		b.set(value, "anyOf", []any{reference, null})
 		return value
 	case SchemaUnknown:
 		// The empty schema is the explicit "not described" marker.

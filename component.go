@@ -42,7 +42,7 @@ func ResponseComponent[T any]() (Component, error) {
 }
 
 func buildComponent[T any](rules []validator.Metadata, request bool) (Component, error) {
-	name := reflect.TypeFor[T]().String()
+	name := componentName(reflect.TypeFor[T]().String())
 	if !validComponentName(name) {
 		return Component{}, invalid("component.name", fmt.Sprintf("%q is not a valid component name", name))
 	}
@@ -152,16 +152,14 @@ func (b *schemaBuilder) schemaFor(t reflect.Type) (Schema, error) {
 	}
 }
 
-// nullable marks a schema as accepting null. Reference and unknown schemas
-// carry no nullable claim of their own.
+// nullable marks a schema as accepting null. Unknown schemas carry no claim of
+// their own.
 func nullable(schema Schema) Schema {
-	switch schema.Kind {
-	case SchemaReference, SchemaUnknown:
-		return schema
-	default:
-		schema.Nullable = true
+	if schema.Kind == SchemaUnknown {
 		return schema
 	}
+	schema.Nullable = true
+	return schema
 }
 
 func (b *schemaBuilder) structSchema(t reflect.Type) (Schema, error) {

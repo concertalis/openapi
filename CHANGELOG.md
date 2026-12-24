@@ -10,7 +10,8 @@ to [Semantic Versioning](https://semver.org/).
 
 - `RequestComponent[T](rules ...validator.Metadata)` and
   `ResponseComponent[T]()` build a `Component` from a Go type. The component
-  name is the Go type name a route descriptor records as its DTO. Request
+  name is derived from the Go type name and matches the normalized DTO name a
+  route descriptor records. Request
   components translate `required`, `length`, numeric `range`, `pattern` and
   string `enum` validator metadata into schema keywords; runtime-only rules,
   rules belonging only to a non-default group, patterns whose Go and JSON
@@ -26,6 +27,14 @@ to [Semantic Versioning](https://semver.org/).
   looser, and a changed pattern is breaking in both directions.
 - `validator` v0.2.0 is now a direct dependency, importing only its rule
   metadata.
+- `RequestComponent` and `ResponseComponent` accept slice, pointer and generic
+  Go types. Component names are derived from the Go type name by one
+  deterministic function (already-valid names are unchanged), and descriptor
+  DTO names are normalized with the same function so generic DTOs such as
+  `Page[User]` connect to their components. Descriptor projection publishes a
+  nullable array of `$ref` to a declared component for `[]X`, and composes
+  `[][]X`, `*X` and `[]*X` the same way for requests and responses. Nullable
+  references are rendered as `anyOf` with a `null` type.
 
 ### Fixed
 
@@ -35,6 +44,13 @@ to [Semantic Versioning](https://semver.org/).
   path, query or header suppress the body. With no recorded sources at all,
   `struct{}` input and `GET` or `HEAD` publish no body, and other inputs keep
   the previous JSON body. Updated `http` to v0.3.0.
+- Patterns using `\d`, `\D`, `\w` or `\W`, outside or inside a character class,
+  are now published. A quantifier directly after `^`, `$`, `|`, `(`, or `(?:`
+  is refused as invalid in JSON Schema; `\s` and `\b` remain unpublished.
+- Two Go types that derive one component name are rejected with a clear error
+  instead of sharing a schema. This includes two packages with the same last
+  name, where Go calls both types `store.User`, and DTO names that normalize to
+  the same component name.
 
 ## [0.2.0] - 2026-12-22
 
