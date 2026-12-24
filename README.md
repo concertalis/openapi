@@ -61,6 +61,11 @@ valid derived name. Two different Go types that derive the same name are an
 error: a duplicate component name is rejected, including when two packages with
 the same last name both call their type `store.User`.
 
+**Known limit:** when routes use both types and you add only one of them as a
+component, routes of the other type reference it too, without an error. The route
+descriptor has no import path to tell them apart. Give one of the types another
+name in that case.
+
 A route returning `[]User` publishes a nullable array of `$ref` to the declared
 `User` component; `[][]X`, `*X` and `[]*X` compose the same way for responses and
 requests. A Go slice can be null and a pointer can be null, so these shapes are

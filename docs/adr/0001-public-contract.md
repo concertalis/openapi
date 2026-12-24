@@ -747,8 +747,8 @@ including the strict documentation build that this page is part of.
 
 ### Amendment (2026-12-24): request bodies and components from Go types
 
-- **Status:** Proposed
-- **Deciders:** Andy, after review
+- **Status:** Accepted on 2026-12-24
+- **Deciders:** Andy
 
 The v0.1.0 descriptor projection published a JSON request body for every route
 that named a request DTO, including a `GET` route whose DTO only carried a path
@@ -760,13 +760,12 @@ neither is present, the operation has no body.
 `http` v0.3.0 records no sources for a map, slice or `json.RawMessage` input
 even though the router reads its body. With no recorded sources, projection
 publishes no body for `struct{}` input and for `GET` and `HEAD`, and otherwise
-keeps the previous JSON body. This amendment is **Proposed**; only Andy accepts
-it. Existing accepted text above is unchanged.
+keeps the previous JSON body. Andy accepted this amendment on 2026-12-24. Existing accepted text above is unchanged.
 
 ### Amendment (2026-12-24): components from Go types and validator metadata
 
-- **Status:** Proposed
-- **Deciders:** Andy, after review
+- **Status:** Accepted on 2026-12-24
+- **Deciders:** Andy
 
 A route, its Go DTO and its `validator` schema already state the request shape
 three times. The projection now builds a `Component` from the Go type and reads
@@ -847,16 +846,15 @@ comparison rule §4 chose for a shared shape.
 No existing signature changed. The new fields are additions with zero-value
 meaning "absent"; the two functions and the `validator` edge are additive. A
 runnable example shows one Go type, one validator schema and the document made
-from both. This amendment is **Proposed**; only Andy accepts it.
+from both. Andy accepted this amendment on 2026-12-24.
 
 ### Amendment (2026-12-24): list DTOs, derived names and pattern dialect
 
-- **Status:** Proposed
-- **Deciders:** Andy, after review
+- **Status:** Accepted on 2026-12-24
+- **Deciders:** Andy
 
 This amendment extends the component and descriptor contract with composite DTO
-names and the shared pattern dialect. Existing accepted text above is unchanged;
-this amendment is **Proposed** and only Andy accepts it.
+names and the shared pattern dialect. Existing accepted text above is unchanged.
 
 **Component names.** `RequestComponent` and `ResponseComponent` no longer reject
 a Go type whose name is not a valid component name. One deterministic function
@@ -872,7 +870,10 @@ suffix. Two different Go type names that derive one component name are an error
 in descriptor projection, and adding two components with one name—including two
 Go types from packages with the same last name, where Go calls both
 `store.User`—is rejected as a schema-name collision with a clear duplicate
-message.
+message. One case is not detected: when both types are used in routes and only one
+of them is added as a component, routes of the other type also reference it. The
+`http` descriptor records the DTO name without its import path, so projection
+cannot tell the two types apart.
 
 **Lists and pointers in descriptors.** A DTO name made of leading Go `[]` and
 `*` markers around a declared component is projected structurally instead of

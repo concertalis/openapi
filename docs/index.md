@@ -60,6 +60,11 @@ generic DTOs connect to their components. Two different Go types that derive one
 component name are an error, including two packages with the same last name that
 both call their type `store.User`.
 
+**Known limit:** when routes use both types and you add only one of them as a
+component, routes of the other type reference it too, without an error. The route
+descriptor has no import path to tell them apart. Give one of the types another
+name in that case.
+
 A route whose DTO is `[]X` publishes a nullable array of `$ref` to the declared
 `X` component when `X` is declared; `[][]X`, `*X` and `[]*X` compose the same
 nullable shapes for requests and responses. A nullable reference is rendered as

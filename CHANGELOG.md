@@ -50,7 +50,8 @@ to [Semantic Versioning](https://semver.org/).
 - Two Go types that derive one component name are rejected with a clear error
   instead of sharing a schema. This includes two packages with the same last
   name, where Go calls both types `store.User`, and DTO names that normalize to
-  the same component name.
+  the same component name. Adding only one of two such types as a component is
+  not detected; the documentation describes this limit.
 
 ## [0.2.0] - 2026-12-22
 
