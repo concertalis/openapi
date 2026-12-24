@@ -1,6 +1,6 @@
 # Security policy
 
-Concertalis is in its design phase and has no released versions yet.
+`v0.3.x` is supported.
 
 Please report suspected vulnerabilities privately to the maintainers through
 GitHub private vulnerability reporting once the repository is public. Do not

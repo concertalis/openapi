@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-24
+
 ### Added
 
 - `RequestComponent[T](rules ...validator.Metadata)` and
@@ -43,7 +45,7 @@ to [Semantic Versioning](https://semver.org/).
   its request sources include a body or multipart source; sources naming only
   path, query or header suppress the body. With no recorded sources at all,
   `struct{}` input and `GET` or `HEAD` publish no body, and other inputs keep
-  the previous JSON body. Updated `http` to v0.3.0.
+  the previous JSON body. Updated `http` to v0.4.0.
 - Patterns using `\d`, `\D`, `\w` or `\W`, outside or inside a character class,
   are now published. A quantifier directly after `^`, `$`, `|`, `(`, or `(?:`
   is refused as invalid in JSON Schema; `\s` and `\b` remain unpublished.

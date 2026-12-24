@@ -6,9 +6,9 @@ teams that want the published document and the handler that serves it to come
 from one source, and a diff that says breaking or non-breaking without
 formatting noise.
 
-> **Status: v0.2.0.** Generation, ordered JSON, compatibility diffing and
+> **Status: v0.3.0.** Generation, components from Go types, ordered JSON, compatibility diffing and
 > response conformance are implemented and released. The
-> [public contract ADR](adr/0001-public-contract.md) fixes the v0.2.0 surface.
+> [public contract ADR](adr/0001-public-contract.md) fixes the v0.3.0 surface.
 
 ## What belongs here
 
