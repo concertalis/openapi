@@ -16,7 +16,8 @@ formatting noise.
 OpenAPI document, and compares two documents for compatibility:
 
 - **Generation.** Emit an OpenAPI document from the same routes and types the
-  runtime serves, so the document and the handler cannot drift.
+  runtime serves, so the document and the handler cannot drift. A route whose
+  input only reads path, query or header fields publishes no request body.
 - **Compatibility diffing.** Classify a change between two documents as
   breaking or non-breaking with a stable, machine-readable report.
 - **Deterministic output.** The same registry always produces the same

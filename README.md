@@ -30,6 +30,10 @@ if err != nil {
 data, err := document.JSON()
 ```
 
+A route gets a request body only when its descriptor declares content types or
+its request sources include a body or multipart source. A route whose input
+only reads path, query or header fields publishes no `requestBody`.
+
 `Generate` accepts a `Registry` directly when the caller builds the vocabulary
 itself. `Diff` compares two valid documents and classifies every change:
 

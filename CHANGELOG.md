@@ -4,6 +4,17 @@ All notable changes to OpenAPI are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres
 to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- Descriptor projection no longer publishes a JSON request body for routes that
+  have none. A body is published when the descriptor declares content types or
+  its request sources include a body or multipart source; sources naming only
+  path, query or header suppress the body. With no recorded sources at all,
+  `struct{}` input and `GET` or `HEAD` publish no body, and other inputs keep
+  the previous JSON body. Updated `http` to v0.3.0.
+
 ## [0.2.0] - 2026-12-22
 
 ### Changed

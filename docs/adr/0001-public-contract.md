@@ -744,3 +744,21 @@ $ xdrun ci
 The first command is the plan's check that this record is not empty. The second
 and third pass against the shipped package. `xdrun ci` runs the whole gate,
 including the strict documentation build that this page is part of.
+
+### Amendment (2026-12-24): request bodies and components from Go types
+
+- **Status:** Proposed
+- **Deciders:** Andy, after review
+
+The v0.1.0 descriptor projection published a JSON request body for every route
+that named a request DTO, including a `GET` route whose DTO only carried a path
+parameter or a `struct{}` input. A descriptor now publishes a request body only
+when it declares content types or its recorded request sources contain
+`SourceBody` or `SourceMultipart`. When the descriptor records sources and
+neither is present, the operation has no body.
+
+`http` v0.3.0 records no sources for a map, slice or `json.RawMessage` input
+even though the router reads its body. With no recorded sources, projection
+publishes no body for `struct{}` input and for `GET` and `HEAD`, and otherwise
+keeps the previous JSON body. This amendment is **Proposed**; only Andy accepts
+it. Existing accepted text above is unchanged.

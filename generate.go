@@ -2,6 +2,7 @@ package openapi
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -67,10 +68,7 @@ func operationFromDescriptor(descriptor httpx.RouteDescriptor, declared map[stri
 		summary = strings.ToUpper(string(method)) + " " + descriptor.Pattern
 	}
 
-	requestTypes := descriptor.Request.ContentTypes
-	if len(requestTypes) == 0 && descriptor.Request.DTO != "" {
-		requestTypes = []string{"application/json"}
-	}
+	requestTypes := requestContentTypes(descriptor.Request, method)
 	request := make([]MediaType, 0, len(requestTypes))
 	for _, contentType := range requestTypes {
 		request = append(request, MediaType{
@@ -116,6 +114,34 @@ func operationFromDescriptor(descriptor httpx.RouteDescriptor, declared map[stri
 		}}
 	}
 	return operation, nil
+}
+
+// requestContentTypes decides whether a route publishes a request body and
+// which media types it carries. Explicit content types and a body or multipart
+// source publish a body; sources without either suppress it. With no sources
+// at all, an empty struct input and GET or HEAD publish no body, while other
+// inputs keep the historical JSON body because the descriptor has no better
+// information.
+func requestContentTypes(request httpx.RequestDescriptor, method Method) []string {
+	if len(request.ContentTypes) > 0 {
+		return slices.Clone(request.ContentTypes)
+	}
+	hasBody := slices.Contains(request.Sources, httpx.SourceBody)
+	hasMultipart := slices.Contains(request.Sources, httpx.SourceMultipart)
+	if len(request.Sources) > 0 {
+		switch {
+		case hasMultipart:
+			return []string{"multipart/form-data"}
+		case hasBody:
+			return []string{"application/json"}
+		default:
+			return nil
+		}
+	}
+	if request.DTO == "" || request.DTO == "struct {}" || method == MethodGet || method == MethodHead {
+		return nil
+	}
+	return []string{"application/json"}
 }
 
 func mediaFromTypes(types []string, dto string, declared map[string]struct{}) []MediaType {
