@@ -1,11 +1,13 @@
 package openapi_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 
 	httpx "github.com/concertalis/http"
 	"github.com/concertalis/openapi"
+	"github.com/concertalis/validator"
 )
 
 // usersRegistry is the small input the examples share: one operation that lists
@@ -144,6 +146,122 @@ func ExampleDocument_JSON() {
 	//   },
 	//   "components": {
 	//     "schemas": {}
+	//   }
+	// }
+}
+
+// createUserExample is the request DTO the component example describes.
+type createUserExample struct {
+	Name  string `json:"name"`
+	Email string `json:"email"`
+}
+
+type createUserExampleFields struct {
+	Name  validator.Field[string]
+	Email validator.Field[string]
+}
+
+// ExampleRequestComponent builds a request component from one Go type and one
+// validator schema, then publishes a document from a real router that uses the
+// same type. The rule bounds and pattern reach the OpenAPI schema without a
+// second handwritten Component.
+func ExampleRequestComponent() {
+	schema := validator.NewSchema[createUserExampleFields]("create_user")
+	namePattern, err := validator.Pattern("name", `^[a-z]+$`)
+	if err != nil {
+		fmt.Println("pattern:", err)
+		return
+	}
+	nameAccessor := func(f createUserExampleFields) validator.Field[string] { return f.Name }
+	emailAccessor := func(f createUserExampleFields) validator.Field[string] { return f.Email }
+	if err = schema.Add(
+		validator.Bind(validator.Required[string]("name"), nameAccessor),
+		validator.Bind(validator.Length[string]("name", 2, 50), nameAccessor),
+		validator.Bind(namePattern, nameAccessor),
+		validator.Bind(validator.Required[string]("email"), emailAccessor),
+	); err != nil {
+		fmt.Println("schema:", err)
+		return
+	}
+	component, err := openapi.RequestComponent[createUserExample](schema.Metadata()...)
+	if err != nil {
+		fmt.Println("component:", err)
+		return
+	}
+	router := httpx.NewRouter(httpx.Config{})
+	router.Post[createUserExample, struct{}]("/users", func(context.Context, createUserExample) (struct{}, error) {
+		return struct{}{}, nil
+	}).Name("users.create")
+	document, err := openapi.GenerateFromDescriptors(router.Descriptors(), []openapi.Component{component}, openapi.Info{
+		Title:   "Users",
+		Version: openapi.SchemaVersion{Major: 1},
+	})
+	if err != nil {
+		fmt.Println("generate:", err)
+		return
+	}
+	data, err := document.JSON()
+	if err != nil {
+		fmt.Println("json:", err)
+		return
+	}
+	fmt.Println(string(data))
+	// Output:
+	// {
+	//   "openapi": "3.1.0",
+	//   "info": {
+	//     "title": "Users",
+	//     "version": "1.0.0"
+	//   },
+	//   "paths": {
+	//     "/users": {
+	//       "post": {
+	//         "operationId": "users.create",
+	//         "summary": "users.create",
+	//         "requestBody": {
+	//           "required": true,
+	//           "content": {
+	//             "application/json": {
+	//               "schema": {
+	//                 "$ref": "#/components/schemas/openapi_test.createUserExample"
+	//               }
+	//             }
+	//           }
+	//         },
+	//         "responses": {
+	//           "200": {
+	//             "description": "200 response",
+	//             "content": {
+	//               "application/json": {
+	//                 "schema": {}
+	//               }
+	//             }
+	//           }
+	//         }
+	//       }
+	//     }
+	//   },
+	//   "components": {
+	//     "schemas": {
+	//       "openapi_test.createUserExample": {
+	//         "type": "object",
+	//         "properties": {
+	//           "name": {
+	//             "type": "string",
+	//             "minLength": 2,
+	//             "maxLength": 50,
+	//             "pattern": "^[a-z]+$"
+	//           },
+	//           "email": {
+	//             "type": "string"
+	//           }
+	//         },
+	//         "required": [
+	//           "name",
+	//           "email"
+	//         ]
+	//       }
+	//     }
 	//   }
 	// }
 }

@@ -39,3 +39,11 @@ The check that one observed response body matches the schema the document declar
 ## Unknown schema
 
 The marker that says a value was not described, used when a descriptor carries no schema shape, never as a claim that the value is safe.
+
+## Request component
+
+A component built by `RequestComponent` from a request DTO Go type and its validator metadata, excluding fields read from the path, query, headers or uploads, with enforceable rules translated into schema keywords.
+
+## Schema keyword
+
+One of the scalar constraints `minLength`, `maxLength`, `pattern`, `minimum` and `maximum`, rendered in the document and checked by response validation and compatibility diffing.

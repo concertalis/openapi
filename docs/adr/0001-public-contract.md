@@ -762,3 +762,89 @@ even though the router reads its body. With no recorded sources, projection
 publishes no body for `struct{}` input and for `GET` and `HEAD`, and otherwise
 keeps the previous JSON body. This amendment is **Proposed**; only Andy accepts
 it. Existing accepted text above is unchanged.
+
+### Amendment (2026-12-24): components from Go types and validator metadata
+
+- **Status:** Proposed
+- **Deciders:** Andy, after review
+
+A route, its Go DTO and its `validator` schema already state the request shape
+three times. The projection now builds a `Component` from the Go type and reads
+the validator rules from `validator.Schema.Metadata()`:
+
+```go
+func RequestComponent[T any](rules ...validator.Metadata) (Component, error)
+func ResponseComponent[T any]() (Component, error)
+```
+
+The component name is `reflect.TypeFor[T]().String()`, the same DTO name a
+route descriptor records, so the two connect through the existing `$ref`
+resolution with no registry or global side table. A type whose name is not a
+valid component name is an error. The functions are pure values over types:
+they start no server, read no file and import no other component.
+
+**Dependencies.** §7's direct dependency table is amended to include
+`validator` v0.2.0, which already arrives transitively through `http`. `openapi`
+imports only its rule metadata; it never runs validation. `http` is imported by
+`generate.go` for descriptors and by `component.go` only to recognise
+`httpx.Upload` fields, which are excluded from the request body component.
+
+**Go type to schema.** The encoder follows `encoding/json` rather than the Go
+field names: JSON tag names and valid tag characters, `json:"-"`, `omitempty`
+and `omitzero`, the `string` option, embedded structs with the same field
+dominance rules (including tagged and nil-able embedded pointers), unexported
+fields, pointers, slices and arrays, `[]byte` as a nullable base64 string with
+format `byte`, maps and interfaces as `SchemaUnknown`, `time.Time` as a string
+with format `date-time`, `json.Number` as a number, and types with their own
+`MarshalJSON` or `MarshalText` according to what the encoder actually does: a
+`MarshalJSON` type is `SchemaUnknown` because its output cannot be inspected, a
+`MarshalText` type is a string, and a pointer-receiver marshaler applies where
+`encoding/json` invokes it. A nil slice or pointer can encode null and is
+nullable. A type that contains itself stops at `SchemaUnknown` instead of
+looping. Anything that cannot be described honestly is `SchemaUnknown`, never a
+guessed object.
+
+**Required and nullable.** A response field is required when it has neither
+`omitempty` nor `omitzero`, and a field promoted through a nil-able embedded
+pointer is not required because the encoder can omit it. A request field is
+required only when a `Required` rule names it. `validator.Required` rejects an
+absent or null value, so a required field is not nullable even when its Go type
+is a pointer or slice; an optional pointer or slice stays nullable. Fields read
+from the path, query, headers or uploads are not part of the body component.
+
+**Validator metadata.** Built-in rules map to the new `Schema` keywords:
+`required` to the required list, `length` to `minLength` and `maxLength`,
+numeric `range` to `minimum` and `maximum`, `pattern` to `pattern`, and string
+`enum` to `enum`. `length` counts Unicode code points in `validator`, matching
+JSON Schema `minLength` and `maxLength`, so the bounds are copied unchanged. A
+rule for a field that does not exist is a `*ValidationError`. A rule whose
+`Metadata.RuntimeOnly` is true, a rule that belongs only to a non-default group,
+and a rule a schema cannot express (for example a string range or a non-string
+enum) are left out; the guide and glossary state that. Multiple length or range
+rules intersect. A `pattern` is published only when it means the same in both
+dialects: the generator accepts a strict shared subset (anchors, grouping and
+alternation, ordinary character classes and ranges, repetition, and escaped
+regular-expression punctuation) and omits Go-specific syntax and escapes such
+as `\s` whose class differs in ECMA-262.
+
+**Schema keywords.** `Schema` gains `MinLength *int`, `MaxLength *int`,
+`Pattern string`, `Minimum *float64` and `Maximum *float64`. Nil pointers and an
+empty pattern mean no constraint, so zero remains a real bound. `Validate`
+allows length and pattern only on strings and minimum/maximum only on integers
+and numbers, rejects negative or inverted bounds, non-finite numbers and
+patterns that do not satisfy the shared dialect check. `Document.JSON` renders
+the keywords in a fixed order; `Document.ValidateResponse` enforces them (code
+points for lengths); `Diff` compares them.
+
+**Diff direction.** A stricter keyword rule breaks clients of a request and a
+looser one breaks clients of a response. Raising or adding a lower bound and
+lowering or adding an upper bound are stricter; the opposite changes are
+looser. An added pattern is stricter, a removed pattern is looser, and two
+different patterns cannot be ordered so a changed pattern is breaking in both
+directions, as an enum change already is. A named component keeps the request
+comparison rule §4 chose for a shared shape.
+
+No existing signature changed. The new fields are additions with zero-value
+meaning "absent"; the two functions and the `validator` edge are additive. A
+runnable example shows one Go type, one validator schema and the document made
+from both. This amendment is **Proposed**; only Andy accepts it.

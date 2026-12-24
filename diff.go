@@ -367,6 +367,11 @@ func diffSchema(base string, old, next Schema, request bool) []Change {
 			Message:       fmt.Sprintf("%q changed to %q", old.Format, next.Format),
 		})
 	}
+	changes = append(changes, diffLowerBound(base+".minLength", old.MinLength, next.MinLength, request)...)
+	changes = append(changes, diffUpperBound(base+".maxLength", old.MaxLength, next.MaxLength, request)...)
+	changes = append(changes, diffPattern(base+".pattern", old.Pattern, next.Pattern, request)...)
+	changes = append(changes, diffLowerBound(base+".minimum", old.Minimum, next.Minimum, request)...)
+	changes = append(changes, diffUpperBound(base+".maximum", old.Maximum, next.Maximum, request)...)
 	if old.Nullable && !next.Nullable {
 		changes = append(changes, Change{
 			Path:          base + ".nullable",
@@ -400,6 +405,124 @@ func diffSchema(base string, old, next Schema, request bool) []Change {
 		changes = append(changes, diffSchema(base+".items", *old.Items, *next.Items, request)...)
 	}
 	return changes
+}
+
+// diffLowerBound compares a lower bound such as minLength or minimum. Raising
+// or adding a lower bound is stricter; lowering or removing it is looser.
+func diffLowerBound[T int | float64](path string, old, next *T, request bool) []Change {
+	oldValue, hasOld := derefBound(old)
+	nextValue, hasNext := derefBound(next)
+	if hasOld == hasNext && (!hasOld || oldValue == nextValue) {
+		return nil
+	}
+	stricter := hasNext && (!hasOld || nextValue > oldValue)
+	kind := ChangeModified
+	switch {
+	case !hasOld && hasNext:
+		kind = ChangeAdded
+	case hasOld && !hasNext:
+		kind = ChangeRemoved
+	}
+	return []Change{{
+		Path:          path,
+		Kind:          kind,
+		Compatibility: boundCompatibility(stricter, request),
+		Message:       boundMessage(stricter, kind),
+	}}
+}
+
+// diffUpperBound compares an upper bound such as maxLength or maximum.
+// Lowering or adding an upper bound is stricter; raising or removing it is
+// looser.
+func diffUpperBound[T int | float64](path string, old, next *T, request bool) []Change {
+	oldValue, hasOld := derefBound(old)
+	nextValue, hasNext := derefBound(next)
+	if hasOld == hasNext && (!hasOld || oldValue == nextValue) {
+		return nil
+	}
+	stricter := hasNext && (!hasOld || nextValue < oldValue)
+	kind := ChangeModified
+	switch {
+	case !hasOld && hasNext:
+		kind = ChangeAdded
+	case hasOld && !hasNext:
+		kind = ChangeRemoved
+	}
+	return []Change{{
+		Path:          path,
+		Kind:          kind,
+		Compatibility: boundCompatibility(stricter, request),
+		Message:       boundMessage(stricter, kind),
+	}}
+}
+
+func derefBound[T int | float64](value *T) (T, bool) {
+	if value == nil {
+		var zero T
+		return zero, false
+	}
+	return *value, true
+}
+
+// boundCompatibility makes a stricter rule breaking in a request and a looser
+// rule breaking in a response.
+func boundCompatibility(stricter, request bool) Compatibility {
+	if request {
+		if stricter {
+			return Breaking
+		}
+		return Compatible
+	}
+	if stricter {
+		return Compatible
+	}
+	return Breaking
+}
+
+func boundMessage(stricter bool, kind ChangeKind) string {
+	if kind == ChangeAdded {
+		return "constraint added"
+	}
+	if kind == ChangeRemoved {
+		return "constraint removed"
+	}
+	if stricter {
+		return "constraint tightened"
+	}
+	return "constraint loosened"
+}
+
+// diffPattern treats an added pattern as stricter and a removed one as looser.
+// Two different patterns cannot be ordered, so a change is breaking in both
+// directions, as an enum change is.
+func diffPattern(path, old, next string, request bool) []Change {
+	if old == next {
+		return nil
+	}
+	kind := ChangeModified
+	compatibility := Breaking
+	switch {
+	case old == "" && next != "":
+		kind = ChangeAdded
+		if request {
+			compatibility = Breaking
+		} else {
+			compatibility = Compatible
+		}
+	case old != "" && next == "":
+		kind = ChangeRemoved
+		if request {
+			compatibility = Compatible
+		} else {
+			compatibility = Breaking
+		}
+	}
+	return []Change{{
+		Path:          path,
+		Kind:          kind,
+		Compatibility: compatibility,
+		Message:       "pattern changed",
+	}}
 }
 
 func diffProperties(base string, old, next Schema, request bool) []Change {

@@ -2,6 +2,7 @@ package openapi
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
 	"unicode/utf8"
@@ -67,10 +68,19 @@ type Property struct {
 // Schema describes the JSON Schema 2020-12 subset this module emits: an object
 // with ordered properties, an array with one item schema, the five scalar JSON
 // types, a named component reference and an explicit unknown marker.
+//
+// MinLength, MaxLength, Pattern, Minimum and Maximum are optional keywords.
+// Nil bounds and an empty Pattern mean no constraint, so a bound of zero stays
+// distinct from an absent one.
 type Schema struct {
 	Items      *Schema
+	MinLength  *int
+	MaxLength  *int
+	Minimum    *float64
+	Maximum    *float64
 	Ref        string
 	Format     string
+	Pattern    string
 	Properties []Property
 	Required   []string
 	Enum       []string
@@ -84,6 +94,9 @@ func (s Schema) IsZero() bool { return s.Kind == 0 }
 // Validate applies the schema subset rules. It reports the first broken rule as
 // a *ValidationError wrapping ErrInvalid.
 func (s Schema) Validate() error {
+	if field := s.constraintField(); field != "" && s.Kind != SchemaString && s.Kind != SchemaInteger && s.Kind != SchemaNumber {
+		return invalid("schema."+field, fmt.Sprintf("%s is not defined for %s", field, s.Kind))
+	}
 	switch s.Kind {
 	case SchemaObject:
 		if s.Ref != "" || s.Items != nil || s.Format != "" || len(s.Enum) > 0 {
@@ -137,7 +150,7 @@ func (s Schema) Validate() error {
 		}
 	case SchemaString, SchemaInteger, SchemaNumber, SchemaBoolean, SchemaNull:
 		if s.Ref != "" || s.Items != nil || len(s.Properties) > 0 || len(s.Required) > 0 {
-			return invalid("schema", "a scalar schema carries only format, enum and nullable")
+			return invalid("schema", "a scalar schema carries only format, enum, keywords and nullable")
 		}
 		if s.Format != "" && (s.Kind == SchemaBoolean || s.Kind == SchemaNull) {
 			return invalid("schema.format", fmt.Sprintf("format is not defined for %s", s.Kind))
@@ -152,8 +165,78 @@ func (s Schema) Validate() error {
 			}
 			values[value] = struct{}{}
 		}
+		if err := s.validateKeywords(); err != nil {
+			return err
+		}
 	default:
 		return invalid("schema.kind", "must be a known schema kind")
+	}
+	return nil
+}
+
+// constraintField names the first keyword constraint present on the schema.
+func (s Schema) constraintField() string {
+	switch {
+	case s.MinLength != nil:
+		return "minLength"
+	case s.MaxLength != nil:
+		return "maxLength"
+	case s.Pattern != "":
+		return "pattern"
+	case s.Minimum != nil:
+		return "minimum"
+	case s.Maximum != nil:
+		return "maximum"
+	default:
+		return ""
+	}
+}
+
+// validateKeywords checks the scalar keyword constraints and their bounds.
+func (s Schema) validateKeywords() error {
+	switch s.Kind {
+	case SchemaString:
+		if s.Minimum != nil {
+			return invalid("schema.minimum", "minimum is only defined for integer and number")
+		}
+		if s.Maximum != nil {
+			return invalid("schema.maximum", "maximum is only defined for integer and number")
+		}
+		if s.MinLength != nil && *s.MinLength < 0 {
+			return invalid("schema.minLength", "must not be negative")
+		}
+		if s.MaxLength != nil && *s.MaxLength < 0 {
+			return invalid("schema.maxLength", "must not be negative")
+		}
+		if s.MinLength != nil && s.MaxLength != nil && *s.MinLength > *s.MaxLength {
+			return invalid("schema.maxLength", "must be at least minLength")
+		}
+		if s.Pattern != "" && !safePattern(s.Pattern) {
+			return invalid("schema.pattern", "must be a non-empty pattern with the same meaning in Go and JSON Schema")
+		}
+	case SchemaInteger, SchemaNumber:
+		if s.MinLength != nil {
+			return invalid("schema.minLength", "minLength is only defined for string")
+		}
+		if s.MaxLength != nil {
+			return invalid("schema.maxLength", "maxLength is only defined for string")
+		}
+		if s.Pattern != "" {
+			return invalid("schema.pattern", "pattern is only defined for string")
+		}
+		if s.Minimum != nil && (math.IsNaN(*s.Minimum) || math.IsInf(*s.Minimum, 0)) {
+			return invalid("schema.minimum", "must be a finite number")
+		}
+		if s.Maximum != nil && (math.IsNaN(*s.Maximum) || math.IsInf(*s.Maximum, 0)) {
+			return invalid("schema.maximum", "must be a finite number")
+		}
+		if s.Minimum != nil && s.Maximum != nil && *s.Minimum > *s.Maximum {
+			return invalid("schema.maximum", "must be at least minimum")
+		}
+	case SchemaBoolean, SchemaNull:
+		if field := s.constraintField(); field != "" {
+			return invalid("schema."+field, fmt.Sprintf("%s is not defined for %s", field, s.Kind))
+		}
 	}
 	return nil
 }
@@ -186,6 +269,22 @@ func (s Schema) clone() Schema {
 	}
 	clone.Required = slices.Clone(s.Required)
 	clone.Enum = slices.Clone(s.Enum)
+	if s.MinLength != nil {
+		value := *s.MinLength
+		clone.MinLength = &value
+	}
+	if s.MaxLength != nil {
+		value := *s.MaxLength
+		clone.MaxLength = &value
+	}
+	if s.Minimum != nil {
+		value := *s.Minimum
+		clone.Minimum = &value
+	}
+	if s.Maximum != nil {
+		value := *s.Maximum
+		clone.Maximum = &value
+	}
 	return clone
 }
 

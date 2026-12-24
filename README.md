@@ -34,6 +34,33 @@ A route gets a request body only when its descriptor declares content types or
 its request sources include a body or multipart source. A route whose input
 only reads path, query or header fields publishes no `requestBody`.
 
+Build a component from a Go type and the `validator` rules that guard it instead
+of writing the schema by hand. The component name is the Go type name, which is
+the DTO name the route descriptor records:
+
+```go
+component, err := openapi.RequestComponent[CreateUserRequest](schema.Metadata()...)
+if err != nil {
+	return err
+}
+response, err := openapi.ResponseComponent[UserResponse]()
+if err != nil {
+	return err
+}
+document, err := openapi.GenerateFromDescriptors(
+	router.Descriptors(),
+	[]openapi.Component{component, response},
+	info,
+)
+```
+
+`RequestComponent` follows `encoding/json` for names, tags, embedded structs,
+pointers, slices, `[]byte`, `time.Time` and custom marshalers, and excludes
+fields bound from the path, query, headers or uploads. A rule a schema cannot
+express, a runtime-only rule and a rule in a non-default group are left out; a
+pattern is published only when Go and JSON Schema read it the same way. Fields
+whose shape cannot be described honestly become `SchemaUnknown`.
+
 `Generate` accepts a `Registry` directly when the caller builds the vocabulary
 itself. `Diff` compares two valid documents and classifies every change:
 
@@ -64,7 +91,7 @@ graph ingests.
 |---|---|
 | Layer | web |
 | Umbrella milestone | M2 |
-| Ecosystem dependencies | `contracts`, `jsonetto`, `http` (descriptor projection) |
+| Ecosystem dependencies | `contracts`, `jsonetto`, `http` (descriptor projection), `validator` (rule metadata) |
 | Optional adapters | none |
 | Used by | none |
 

@@ -89,9 +89,9 @@ func TestDescriptorRequestBodyRules(t *testing.T) {
 		name     string
 		method   string
 		pattern  string
+		wantType string
 		request  httpx.RequestDescriptor
 		wantBody bool
-		wantType string
 	}{
 		{
 			name:     "sources without a body suppress the body",

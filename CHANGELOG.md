@@ -6,6 +6,27 @@ to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `RequestComponent[T](rules ...validator.Metadata)` and
+  `ResponseComponent[T]()` build a `Component` from a Go type. The component
+  name is the Go type name a route descriptor records as its DTO. Request
+  components translate `required`, `length`, numeric `range`, `pattern` and
+  string `enum` validator metadata into schema keywords; runtime-only rules,
+  rules belonging only to a non-default group, patterns whose Go and JSON
+  Schema dialects differ, and rules a schema cannot express are left out. A
+  rule for a field that does not exist is an error. Fields from the path,
+  query, headers or uploads are not part of the request body component.
+- `Schema` gains `MinLength`, `MaxLength`, `Pattern`, `Minimum` and `Maximum`.
+  They are validated, rendered by `Document.JSON`, enforced by
+  `Document.ValidateResponse` and compared by `Diff`. Bounds are pointers so a
+  limit of zero differs from no limit.
+- `Diff` treats a stricter keyword rule as breaking in a request and a looser
+  one as breaking in a response; an added pattern is stricter, a removed one is
+  looser, and a changed pattern is breaking in both directions.
+- `validator` v0.2.0 is now a direct dependency, importing only its rule
+  metadata.
+
 ### Fixed
 
 - Descriptor projection no longer publishes a JSON request body for routes that

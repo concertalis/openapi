@@ -194,6 +194,21 @@ func (b *jsonBuilder) schema(schema Schema) *jsonetto.Object[any] {
 			}
 			b.set(value, "enum", enum)
 		}
+		if schema.MinLength != nil {
+			b.set(value, "minLength", *schema.MinLength)
+		}
+		if schema.MaxLength != nil {
+			b.set(value, "maxLength", *schema.MaxLength)
+		}
+		if schema.Pattern != "" {
+			b.set(value, "pattern", schema.Pattern)
+		}
+		if schema.Minimum != nil {
+			b.set(value, "minimum", *schema.Minimum)
+		}
+		if schema.Maximum != nil {
+			b.set(value, "maximum", *schema.Maximum)
+		}
 		return value
 	}
 }
@@ -222,6 +237,8 @@ func writeJSONValue(encoder *jsontext.Encoder, value any) error {
 		return encoder.WriteToken(jsontext.Bool(typed))
 	case int:
 		return encoder.WriteToken(jsontext.Int(int64(typed)))
+	case float64:
+		return encoder.WriteToken(jsontext.Float(typed))
 	case []any:
 		if err := encoder.WriteToken(jsontext.BeginArray); err != nil {
 			return err

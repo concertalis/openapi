@@ -18,8 +18,12 @@ OpenAPI document, and compares two documents for compatibility:
 - **Generation.** Emit an OpenAPI document from the same routes and types the
   runtime serves, so the document and the handler cannot drift. A route whose
   input only reads path, query or header fields publishes no request body.
+- **Components from Go types.** Build request and response components from the
+  DTO types and validator metadata the server already uses, following
+  `encoding/json`, instead of writing the same rules by hand again.
 - **Compatibility diffing.** Classify a change between two documents as
-  breaking or non-breaking with a stable, machine-readable report.
+  breaking or non-breaking with a stable, machine-readable report. Stricter
+  scalar bounds break requests; looser ones break responses.
 - **Deterministic output.** The same registry always produces the same
   document, byte for byte, so it can be checked into review.
 
@@ -38,8 +42,12 @@ The registry is the only input, so everything the diff can see is already fixed
 by the route descriptors and components that produced the two documents.
 
 Anything that only one consumer needs stays with that consumer. The layer stays
-dependency-light: `jsonetto` and `http` are the only direct ecosystem imports,
-and `http` is used only to project its route descriptors.
+dependency-light: `jsonetto`, `http` and `validator` are the only direct
+ecosystem imports. `http` is used to project its route descriptors and
+recognise upload fields; `validator` supplies only rule metadata, which
+`RequestComponent` translates into schema keywords. Runtime-only rules and rules
+in a non-default group are left out, and a pattern is published only when Go and
+JSON Schema agree on its meaning.
 
 ## Module
 

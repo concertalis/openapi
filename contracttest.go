@@ -4,8 +4,10 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"math"
+	"regexp"
 	"slices"
 	"strconv"
+	"unicode/utf8"
 )
 
 // ValidateResponse checks one observed response body against the document.
@@ -126,18 +128,35 @@ func checkValue(document Document, schema Schema, value any, field string, depth
 		if len(schema.Enum) > 0 && !slices.Contains(schema.Enum, text) {
 			return invalid(field, fmt.Sprintf("%q is not in the declared enum", text))
 		}
+		length := utf8.RuneCountInString(text)
+		if schema.MinLength != nil && length < *schema.MinLength {
+			return invalid(field, fmt.Sprintf("length %d is less than minLength %d", length, *schema.MinLength))
+		}
+		if schema.MaxLength != nil && length > *schema.MaxLength {
+			return invalid(field, fmt.Sprintf("length %d is greater than maxLength %d", length, *schema.MaxLength))
+		}
+		if schema.Pattern != "" {
+			compiled, err := regexp.Compile(schema.Pattern)
+			if err != nil {
+				return invalid(field, "declared pattern does not compile")
+			}
+			if !compiled.MatchString(text) {
+				return invalid(field, "does not match the declared pattern")
+			}
+		}
 		return nil
 	case SchemaInteger:
 		number, ok := value.(float64)
 		if !ok || math.Trunc(number) != number {
 			return invalid(field, "want an integer")
 		}
-		return nil
+		return checkNumberRange(field, schema, number)
 	case SchemaNumber:
-		if _, ok := value.(float64); !ok {
+		number, ok := value.(float64)
+		if !ok {
 			return invalid(field, "want a number")
 		}
-		return nil
+		return checkNumberRange(field, schema, number)
 	case SchemaBoolean:
 		if _, ok := value.(bool); !ok {
 			return invalid(field, "want a boolean")
@@ -146,4 +165,15 @@ func checkValue(document Document, schema Schema, value any, field string, depth
 	default:
 		return invalid(field, "unknown schema kind")
 	}
+}
+
+// checkNumberRange enforces minimum and maximum on a decoded JSON number.
+func checkNumberRange(field string, schema Schema, number float64) error {
+	if schema.Minimum != nil && number < *schema.Minimum {
+		return invalid(field, fmt.Sprintf("value %v is less than minimum %v", number, *schema.Minimum))
+	}
+	if schema.Maximum != nil && number > *schema.Maximum {
+		return invalid(field, fmt.Sprintf("value %v is greater than maximum %v", number, *schema.Maximum))
+	}
+	return nil
 }
